@@ -7,7 +7,7 @@ import BlockForm from "./BlockForm";
 interface Props {
   blocks: Block[];
   pins: PinOption[];
-  usage: Record<number, string[]>;
+  usage: Record<number, { id: string; name: string }[]>;
   issues: Issue[];
   selected: string | null;
   loopOrder: Record<string, number>;
@@ -72,7 +72,7 @@ export default function Canvas({ blocks, pins, usage, issues, selected, loopOrde
       <div className="sb-canvas-head">
         <div>
           <div className="sb-eyebrow">Logica-opbouw</div>
-          <div className="sb-canvas-title">Blokken <span className="sb-muted">· volgorde = loop()-volgorde</span></div>
+          <div className="sb-canvas-title">Blokken <span className="sb-muted">· volgorde bepaalt loop()-volgorde (melders → stations/pendels → spoelpulsen)</span></div>
         </div>
         <span className="sb-muted sm">Sleep blokken uit het linkerpaneel hierheen · sleep ⠿ om te herordenen</span>
       </div>

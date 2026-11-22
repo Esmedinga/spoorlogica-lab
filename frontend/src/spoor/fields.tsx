@@ -15,7 +15,7 @@ interface PinSelectProps {
   value: number | null;
   onChange: (v: number | null) => void;
   pins: PinOption[];
-  usage: Record<number, string[]>;
+  usage: Record<number, { id: string; name: string }[]>;
   self: string;
   need?: "interrupt" | "pwm";
   testid: string;
@@ -33,7 +33,7 @@ export function PinSelect({ value, onChange, pins, usage, self, need, testid }: 
       <option value="">— kies pin —</option>
       {!known && <option value={String(value)}>D{value} (bestaat niet op dit board!)</option>}
       {pins.map((p) => {
-        const others = (usage[p.pin] || []).filter((n) => n !== self);
+        const others = (usage[p.pin] || []).filter((u) => u.id !== self).map((u) => u.name);
         const unfit = (need === "interrupt" && !p.interrupt) || (need === "pwm" && !p.pwm);
         const tags = p.tags.length ? ` [${p.tags.join(",")}]` : "";
         return (

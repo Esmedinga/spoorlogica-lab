@@ -7,7 +7,7 @@ interface Props {
   block: Block;
   blocks: Block[];
   pins: PinOption[];
-  usage: Record<number, string[]>;
+  usage: Record<number, { id: string; name: string }[]>;
   onChange: (cfg: Record<string, any>) => void;
 }
 
@@ -63,7 +63,7 @@ export default function BlockForm({ block, blocks, pins, usage, onChange }: Prop
   const c = block.config;
   const set = (patch: Record<string, any>) => onChange({ ...c, ...patch });
   const pin = (key: string, need?: "interrupt" | "pwm") => (
-    <PinSelect value={c[key] ?? null} onChange={(v) => set({ [key]: v })} pins={pins} usage={usage} self={block.name} need={need} testid={`form-${block.name}-${key}`} />
+    <PinSelect value={c[key] ?? null} onChange={(v) => set({ [key]: v })} pins={pins} usage={usage} self={block.id} need={need} testid={`form-${block.name}-${key}`} />
   );
   const tid = (k: string) => `form-${block.name}-${k}`;
 

@@ -12,6 +12,7 @@ import RightPanel from "./spoor/RightPanel";
 import CodeView from "./spoor/CodeView";
 import Flowchart from "./spoor/Flowchart";
 import LogView from "./spoor/LogView";
+import { SIM_PORT } from "./spoor/Toolbar";
 
 type Tab = "split" | "code" | "flow" | "log";
 const LAST_KEY = "spoorbouwer:last-project";
@@ -91,7 +92,7 @@ export default function App() {
   const save = useCallback(async (): Promise<Project | null> => {
     if (!project) return null;
     try {
-      const saved = await api.saveProject(project);
+      const saved = await api.saveProject({ ...project, port: project.port === SIM_PORT ? null : project.port });
       setDirty(false);
       setProjects((list) => [saved, ...list.filter((x) => x.id !== saved.id)]);
       toast.success("Project opgeslagen");
@@ -125,13 +126,30 @@ export default function App() {
   };
 
   const remove = async (id: string) => {
-    await api.deleteProject(id);
+    try {
+      await api.deleteProject(id);
+    } catch (e) {
+      toast.error(`Verwijderen mislukt: ${errMsg(e)}`);
+      return;
+    }
     setProjects((l) => l.filter((p) => p.id !== id));
     if (project?.id === id) {
       setProject(null);
       setBuild(null);
+      setDirty(false);
       localStorage.removeItem(LAST_KEY);
     }
+  };
+
+  const guardedOpen = (id: string) => {
+    if (id === project?.id) return;
+    if (dirty && !window.confirm("Er zijn niet-opgeslagen wijzigingen. Toch een ander project openen?")) return;
+    openProject(id);
+  };
+
+  const toggleSimulate = (v: boolean) => {
+    setSimulate(v);
+    if (!v && project?.port === SIM_PORT) setProject({ ...project, port: null });
   };
 
   const addBlock = (type: BlockType, index?: number) => {
@@ -208,8 +226,8 @@ export default function App() {
 
   const board = boards.find((b) => b.id === project?.board);
   const usage = useMemo(() => {
-    const u: Record<number, string[]> = {};
-    build?.pin_map.forEach((p) => p.pin !== null && (u[p.pin] = [...(u[p.pin] || []), p.block_name]));
+    const u: Record<number, { id: string; name: string }[]> = {};
+    build?.pin_map.forEach((p) => p.pin !== null && (u[p.pin] = [...(u[p.pin] || []), { id: p.block, name: p.block_name }]));
     return u;
   }, [build]);
   const loopOrder = useMemo(() => {
@@ -243,7 +261,7 @@ export default function App() {
         onSave={save}
         onCompile={() => run("compile")}
         onUpload={() => run("upload")}
-        onSimulate={setSimulate}
+        onSimulate={toggleSimulate}
         onScenario={setScenario}
       />
       <PanelGroup direction="vertical" className="sb-main">
@@ -255,7 +273,7 @@ export default function App() {
                 currentId={project?.id}
                 blocks={project?.blocks || []}
                 selected={selectedBlock}
-                onOpen={openProject}
+                onOpen={guardedOpen}
                 onCreate={create}
                 onDelete={remove}
                 onAdd={(t) => addBlock(t)}

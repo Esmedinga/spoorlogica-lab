@@ -1,0 +1,40 @@
+{
+  "summary": "First full run (backend + frontend) of Spoorbouwer. Backend: 28 pytest cases, 27 passed. They cover boards/toolchain/ports/scenarios, project CRUD with a 404 check after delete, all validation rules, real compile without CLI, upload without a port, all 6 simulated scenarios, the block on errors and run history. Frontend (Playwright, 1920x1080) passed every requested flow. Creating a Voorbeeld project gives 8 blocks and 'klaar voor upload', and it is reopened from localStorage after reload. Dragging from the palette, the palette add button and reordering via the grip all work; reordering updates the #n chips and the loop() code order. The forms update the code preview in about 0.6s (300ms debounce plus round trip). Every validation error shows (dubbel gebruikt, interrupt D4, pin 30 bestaat niet after switching mega to uno, incomplete station, recht/afbuigend conflict, geel on a 2-lichts signal) and disables Compileren. Flowchart and code linking works both ways (.hl lines, active node, selected-code-ref). Clicking an issue opens the block form. The pin-map and memory bars render. Saving works with the button and with Ctrl+S and survives a reload. Real compile logs MISLUKT with the 'Arduino CLI niet gevonden' hint. In Testmodus, SIM-COM9 appears and every scenario logs SIMULATIE with the right hint. Run history survives a reload. Only issues are minor ones.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/build, PUT /api/projects/{id}, /compile, /upload", "issue": "Block.config is an unvalidated dict[str, Any]. A non-numeric value such as pulse_ms='abc' (or debounce_ms, speed, dwell_ms, angle_*) crashes int() in railcore/ir.py build_ir and returns 500. PUT stores the bad config without complaint, so that project's later compiles also return 500. Fix: per-type Pydantic config models, or a safe int coercion that adds a validation issue."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Toolbar port-select / Testmodus", "issue": "Choosing SIM-COM9 marks the project dirty, and run() saves before compiling, so the virtual port is written to MongoDB as project.port. After a reload, or with Testmodus off, the toolbar shows 'SIM-COM9 (verdwenen)' with the port-gone pill and Uploaden is enabled for a real upload to SIM-COM9. Keep the simulated port in local state, or clear it when Testmodus is switched off.", "selector": "[data-testid='port-select']", "priority": "LOW"},
+      {"component": "LeftPanel project open", "issue": "Opening another project while there are unsaved changes discards them with no confirm or warning.", "selector": "[data-testid^='project-open-']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Project delete", "issue": "The remove() handler in App.tsx has no try/catch and no error toast. Not exercised through the UI this run: my Playwright dialog handler crashed, so I deleted the test project via the API instead.", "affected_selectors": ["[data-testid^='project-delete-']"]}
+    ],
+    "design_issues": [
+      {"screen": "Toolbar", "issues": ["The project-name input fills the whole first toolbar row, and the board/port/actions controls wrap onto a second row. A fixed-width name input would keep everything on one line."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_spoorbouwer_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Validate or coerce numeric block config fields (pulse_ms, debounce_ms, speed, dwell_ms, angles) so bad input gives a validation issue or a 422, not a 500",
+    "Do not persist the virtual SIM-COM9 port into project.port (or clear it when Testmodus is turned off)",
+    "Add an unsaved-changes confirm when switching projects; add try/catch and an error toast to project delete"
+  ],
+  "critical_code_review_comments": [
+    "railcore/ir.py: int(c.get(...)) on untrusted config is the cause of the 500s; ProjectIn.blocks[].config needs typed models",
+    "fields.tsx PinSelect filters 'in gebruik' by block name (self=block.name). With duplicate block names, a pin's other users are hidden. Use the block id instead",
+    "data-testids are built from block names (block-card-<name>, form-<name>-<key>). Duplicate or space-containing names give ambiguous or awkward selectors. Consider using the index or the id",
+    "Loop order only follows canvas order within each group (detectors, then machines, then coil turnouts), so dragging a turnout or a station above a detector does not change loop() order. This matches the IR, but users may expect more; the hint text says 'volgorde = loop()-volgorde'"
+  ],
+  "updated_files": ["/app/backend/tests/test_spoorbouwer_api.py"],
+  "success_rate": {"backend": "96% (27/28)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None left behind. TEST_ projects were created by pytest and the UI and deleted by id. The pre-existing project 'Test' (53a842e8) was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "No auth. Run pytest with '-n 0' (pytest.ini adds xdist args) and REACT_APP_BACKEND_URL exported. HTML5 drag-and-drop works with Playwright locator.drag_to(): palette-<type> onto block-card-*, and block-grip-<name> onto a card with target_position y=5 to drop above it. Flow nodes need dispatch_event('click') (SVG g). The pod has no arduino-cli and no serial ports.",
+  "rca of the issue": "500 on build: ir.py build_ir runs int() on raw config values that the Pydantic model never validated (dict[str, Any]). SIM port leak: Toolbar onPatch({port}) sets dirty, then App.run() calls save() before api.run, so the virtual SIM-COM9 port is saved in the project."
+}

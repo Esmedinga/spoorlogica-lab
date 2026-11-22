@@ -46,6 +46,9 @@ def validate(project: dict, ir: dict) -> tuple[list[dict], list[dict], dict]:
         b = by_id.get(bid)
         return f"{TYPE_NL.get(b['type'], b['type'])} {b.get('name') or '?'}" if b else "?"
 
+    for bf in ir.get("bad_fields", []):
+        add("error", "bad_number", f"{nm(bf['block'])}: veld '{bf['field']}' heeft ongeldige waarde '{bf['value']}' (getal verwacht).", bf["block"])
+
     if not blocks:
         add("info", "empty", "Project is leeg — sleep blokken uit het linkerpaneel naar het midden.")
 

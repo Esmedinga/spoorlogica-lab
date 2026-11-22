@@ -29,43 +29,52 @@ def _cfg(b):
     return b.get("config") or {}
 
 
+def _int(c: dict, key: str, default: int, block_id: str, bad: list) -> int:
+    v = c.get(key)
+    if v is None or v == "":
+        return default
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        bad.append({"block": block_id, "field": key, "value": v})
+        return default
+
+
 def build_ir(project: dict) -> dict:
     board = BOARDS.get(project.get("board"), BOARDS["uno"])
     blocks = project.get("blocks") or []
     by_id = {b["id"]: b for b in blocks}
     sym = assign_symbols(blocks)
-    devices, machines, events, loop = {}, [], [], []
+    devices, machines, events, loop, bad = {}, [], [], [], []
 
     for b in blocks:
         c, t = _cfg(b), b.get("type")
+        n = lambda key, default: _int(c, key, default, b["id"], bad)  # noqa: E731
         d = {"id": b["id"], "type": t, "name": b.get("name") or sym[b["id"]], "sym": sym[b["id"]], "pins": {}, "params": {}}
         if t == "turnout":
             mode = c.get("mode", "coil")
             d["params"] = {"mode": mode, "initial": c.get("initial", "recht"),
-                           "pulse_ms": int(c.get("pulse_ms") or 250),
-                           "angle_recht": int(c.get("angle_recht") if c.get("angle_recht") is not None else 80),
-                           "angle_afbuigend": int(c.get("angle_afbuigend") if c.get("angle_afbuigend") is not None else 100)}
+                           "pulse_ms": n("pulse_ms", 250), "angle_recht": n("angle_recht", 80), "angle_afbuigend": n("angle_afbuigend", 100)}
             d["pins"] = {"servo": c.get("pin_servo")} if mode == "servo" else {"recht": c.get("pin_recht"), "afbuigend": c.get("pin_afbuigend")}
         elif t == "signal":
-            aspects = int(c.get("aspects") or 2)
+            aspects = 3 if n("aspects", 2) == 3 else 2
             d["params"] = {"aspects": aspects, "initial": c.get("initial", "rood")}
             d["pins"] = {"rood": c.get("pin_rood"), "groen": c.get("pin_groen")}
             if aspects == 3:
                 d["pins"]["geel"] = c.get("pin_geel")
         elif t == "detector":
             d["params"] = {"input": c.get("input", "poll"), "active_low": c.get("active_low", True) is not False,
-                           "debounce_ms": int(c.get("debounce_ms") if c.get("debounce_ms") is not None else 50)}
+                           "debounce_ms": n("debounce_ms", 50)}
             d["pins"] = {"ingang": c.get("pin")}
         elif t == "station":
-            d["params"] = {"detector": c.get("detector"), "signal": c.get("signal"), "dwell_ms": int(c.get("dwell_ms") or 0)}
+            d["params"] = {"detector": c.get("detector"), "signal": c.get("signal"), "dwell_ms": n("dwell_ms", 0)}
             if c.get("pin_relais") is not None:
                 d["pins"] = {"relais": c.get("pin_relais")}
             machines.append({"id": b["id"], "type": "station", "sym": sym[b["id"]],
                              "states": ["WACHT", "HALT", "VERTREK"], "initial": "WACHT"})
         elif t == "shuttle":
             d["params"] = {"detector_a": c.get("detector_a"), "detector_b": c.get("detector_b"),
-                           "speed": int(c.get("speed") if c.get("speed") is not None else 150),
-                           "dwell_ms": int(c.get("dwell_ms") or 0)}
+                           "speed": n("speed", 150), "dwell_ms": n("dwell_ms", 0)}
             d["pins"] = {"pwm": c.get("pin_pwm"), "richting": c.get("pin_richting")}
             machines.append({"id": b["id"], "type": "shuttle", "sym": sym[b["id"]],
                              "states": ["NAAR_B", "WACHT_B", "NAAR_A", "WACHT_A"], "initial": "NAAR_B"})
@@ -147,7 +156,7 @@ def build_ir(project: dict) -> dict:
 
     for i, item in enumerate(loop):
         item["order"] = i + 1
-    return {"board": board["id"], "devices": devices, "machines": machines, "events": events, "loop": loop, "symbols": sym}
+    return {"board": board["id"], "devices": devices, "machines": machines, "events": events, "loop": loop, "symbols": sym, "bad_fields": bad}
 
 
 def walk_steps(steps):
