@@ -1,0 +1,24 @@
+{
+  "name": "spoorbouwer-desktop",
+  "version": "0.1.0",
+  "description": "Spoorbouwer — offline Arduino controller builder voor modelspoor (Windows)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "nl.spoorbouwer.desktop",
+    "productName": "Spoorbouwer",
+    "files": ["main.js", "preload.js"],
+    "extraResources": [
+      { "from": "../frontend/build", "to": "frontend" },
+      { "from": "../backend", "to": "backend", "filter": ["**/*.py", "requirements.txt", ".env"] }
+    ],
+    "win": { "target": "nsis" }
+  }
+}
