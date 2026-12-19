@@ -1,5 +1,5 @@
 import React from "react";
-import { RefreshCw, Save, Hammer, Upload, FlaskConical, Usb, AlertTriangle, TrainTrack, Loader2 } from "lucide-react";
+import { RefreshCw, Save, Hammer, Upload, FlaskConical, Usb, AlertTriangle, Loader2, Stethoscope } from "lucide-react";
 import { BoardInfo, Port, Project, Toolchain } from "./types";
 
 interface Props {
@@ -20,6 +20,8 @@ interface Props {
   onUpload: () => void;
   onSimulate: (v: boolean) => void;
   onScenario: (v: string) => void;
+  checkStatus: "ok" | "warning" | "error" | null;
+  onOpenCheck: () => void;
 }
 
 export const SIM_PORT = "SIM-COM9";
@@ -35,9 +37,13 @@ export default function Toolbar(p: Props) {
   return (
     <header className="sb-toolbar" data-testid="toolbar">
       <div className="sb-brand">
-        <TrainTrack size={18} />
+        <img src={`${process.env.PUBLIC_URL}/logo192.png`} alt="" className="sb-brand-logo" />
         <span>Spoorbouwer</span>
       </div>
+      <button className="sb-btn sm" onClick={p.onOpenCheck} data-testid="open-system-check-btn" title="Startcontrole">
+        <Stethoscope size={13} /> Systeemcheck
+        {p.checkStatus && <span className={`sb-dot ${p.checkStatus === "ok" ? "ok" : p.checkStatus === "warning" ? "warn" : "err"}`} />}
+      </button>
       {pr ? (
         <>
           <input className="sb-input sb-title-input" value={pr.name} onChange={(e) => p.onPatch({ name: e.target.value })} data-testid="project-name-input" />

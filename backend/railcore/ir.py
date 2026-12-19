@@ -58,7 +58,9 @@ def build_ir(project: dict) -> dict:
             d["pins"] = {"servo": c.get("pin_servo")} if mode == "servo" else {"recht": c.get("pin_recht"), "afbuigend": c.get("pin_afbuigend")}
         elif t == "signal":
             aspects = 3 if n("aspects", 2) == 3 else 2
-            d["params"] = {"aspects": aspects, "initial": c.get("initial", "rood")}
+            d["params"] = {"aspects": aspects, "initial": c.get("initial", "rood"), "interlock": [
+                {"turnout": e.get("turnout"), "state": e.get("state")} for e in (c.get("interlock") or [])
+                if e.get("turnout") in by_id and by_id[e["turnout"]].get("type") == "turnout" and e.get("state") in TURNOUT_STATES]}
             d["pins"] = {"rood": c.get("pin_rood"), "groen": c.get("pin_groen")}
             if aspects == 3:
                 d["pins"]["geel"] = c.get("pin_geel")
@@ -154,6 +156,18 @@ def build_ir(project: dict) -> dict:
         if d["type"] == "turnout" and d["params"]["mode"] == "coil":
             loop.append({"id": f"loop_{d['sym']}", "source": d["id"], "call": f"{d['sym']}_update();", "label": f"{d['sym']}_update() · spoelpuls uit"})
 
+    for d in devices.values():
+        if d["type"] != "signal" or not d["params"]["interlock"]:
+            continue
+        s_ = d["sym"]
+        ev_id = f"ev_{s_}_vergrendeling"
+        events.append({"id": ev_id, "source": d["id"], "kind": "interlock", "edge": "interlock", "fn": f"{s_}_vergrendeling",
+                       "pin": None, "isr": None, "steps": [
+                           {"id": f"{ev_id}_c", "op": "interlock", "signal": d["id"], "conds": d["params"]["interlock"],
+                            "then": [{"id": f"{ev_id}_ok", "op": "signal_apply", "target": d["id"], "mode": "gewenst"}],
+                            "else": [{"id": f"{ev_id}_rood", "op": "signal_apply", "target": d["id"], "mode": "rood"}]}]})
+        loop.append({"id": f"loop_{s_}", "source": d["id"], "call": f"{s_}_vergrendeling();", "label": f"{s_}_vergrendeling()"})
+
     for i, item in enumerate(loop):
         item["order"] = i + 1
     return {"board": board["id"], "devices": devices, "machines": machines, "events": events, "loop": loop, "symbols": sym, "bad_fields": bad}
@@ -163,3 +177,4 @@ def walk_steps(steps):
     for s in steps:
         yield s
         yield from walk_steps(s.get("then") or [])
+        yield from walk_steps(s.get("else") or [])

@@ -1,7 +1,7 @@
 {
   "name": "spoorbouwer-desktop",
   "version": "0.1.0",
-  "description": "Spoorbouwer — offline Arduino controller builder voor modelspoor (Windows)",
+  "description": "Spoorbouwer \u2014 offline Arduino controller builder voor modelspoor (Windows)",
   "author": "Spoorbouwer",
   "main": "main.js",
   "scripts": {
@@ -15,20 +15,51 @@
   "build": {
     "appId": "nl.spoorbouwer.desktop",
     "productName": "Spoorbouwer",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js"],
-    "extraResources": [
-      { "from": "../frontend/build", "to": "frontend" },
-      { "from": "build/service", "to": "service" }
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "assets/icon.ico"
     ],
-    "win": { "target": "nsis" },
+    "extraResources": [
+      {
+        "from": "../frontend/build",
+        "to": "frontend"
+      },
+      {
+        "from": "build/service",
+        "to": "service"
+      },
+      {
+        "from": "build/arduino",
+        "to": "arduino",
+        "filter": [
+          "arduino-cli.exe",
+          "LICENSE.txt",
+          "data/**/*",
+          "user/**/*",
+          "!data/tmp/**",
+          "!data/staging/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Spoorbouwer"
+      "shortcutName": "Spoorbouwer",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico"
     }
   }
 }

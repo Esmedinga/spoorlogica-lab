@@ -12,9 +12,26 @@ let quitting = false;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
+function arduinoEnv() {
+  const dir = isDev ? path.join(__dirname, "build", "arduino") : res("arduino");
+  const exe = path.join(dir, "arduino-cli.exe");
+  if (!fs.existsSync(exe)) return {};
+  const downloads = path.join(app.getPath("userData"), "arduino-downloads");
+  fs.mkdirSync(downloads, { recursive: true });
+  return {
+    ARDUINO_CLI_PATH: exe,
+    SPOORBOUWER_BUNDLED_CLI: "1",
+    ARDUINO_DIRECTORIES_DATA: path.join(dir, "data"),
+    ARDUINO_DIRECTORIES_USER: path.join(dir, "user"),
+    ARDUINO_DIRECTORIES_DOWNLOADS: downloads,
+    ARDUINO_UPDATER_ENABLE_NOTIFICATION: "false",
+  };
+}
+
 function serviceEnv() {
   return {
     ...process.env,
+    ...arduinoEnv(),
     MONGO_URL: process.env.SPOORBOUWER_MONGO_URL || "mongodb://localhost:27017",
     DB_NAME: process.env.SPOORBOUWER_DB_NAME || "spoorbouwer",
     CORS_ORIGINS: "*",
@@ -79,6 +96,7 @@ async function createWindow() {
     backgroundColor: "#0c0f11",
     title: "Spoorbouwer",
     autoHideMenuBar: true,
+    icon: path.join(__dirname, "assets", "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true },
   });
   startBackend();

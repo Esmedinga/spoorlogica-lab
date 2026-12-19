@@ -13,9 +13,12 @@ import CodeView from "./spoor/CodeView";
 import Flowchart from "./spoor/Flowchart";
 import LogView from "./spoor/LogView";
 import { SIM_PORT } from "./spoor/Toolbar";
+import SystemCheckDialog from "./spoor/SystemCheckDialog";
+import { SystemCheck } from "./spoor/types";
 
 type Tab = "split" | "code" | "flow" | "log";
 const LAST_KEY = "spoorbouwer:last-project";
+const CHECK_KEY = "spoorbouwer:check-only-problems";
 
 function errMsg(e: any): string {
   return e?.response?.data?.detail || e?.message || "Onbekende fout";
@@ -39,6 +42,36 @@ export default function App() {
   const [currentRun, setCurrentRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const buildSeq = useRef(0);
+  const [check, setCheck] = useState<SystemCheck | null>(null);
+  const [checkLoading, setCheckLoading] = useState(false);
+  const [showCheck, setShowCheck] = useState(false);
+  const [onlyProblems, setOnlyProblems] = useState(localStorage.getItem(CHECK_KEY) === "1");
+
+  const runCheck = useCallback(async () => {
+    setCheckLoading(true);
+    try {
+      const c = await api.systemCheck();
+      setCheck(c);
+      setPorts(c.ports);
+      return c;
+    } catch (e) {
+      const c: SystemCheck = {
+        status: "error",
+        ports: [],
+        items: [{ id: "service", label: "Lokale service", status: "error", detail: `Service niet bereikbaar: ${errMsg(e)}`, fix: ["Start Spoorbouwer opnieuw.", "Bekijk %APPDATA%\\Spoorbouwer\\service.log."] }],
+      };
+      setCheck(c);
+      return c;
+    } finally {
+      setCheckLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const only = localStorage.getItem(CHECK_KEY) === "1";
+    if (!only) setShowCheck(true);
+    runCheck().then((c) => only && c.status !== "ok" && setShowCheck(true));
+  }, [runCheck]);
 
   const refreshPorts = useCallback(() => api.ports().then(setPorts).catch(() => setPorts([])), []);
 
@@ -242,6 +275,22 @@ export default function App() {
   return (
     <div className="sb-app" data-testid="app-root">
       <Toaster theme="dark" position="bottom-right" richColors />
+      {showCheck && (
+        <SystemCheckDialog
+          check={check}
+          loading={checkLoading}
+          onlyProblems={onlyProblems}
+          onOnlyProblems={(v) => {
+            setOnlyProblems(v);
+            localStorage.setItem(CHECK_KEY, v ? "1" : "0");
+          }}
+          onRecheck={() => {
+            runCheck();
+            api.toolchain().then(setToolchain);
+          }}
+          onClose={() => setShowCheck(false)}
+        />
+      )}
       <Toolbar
         project={project}
         boards={boards}
@@ -262,6 +311,11 @@ export default function App() {
         onCompile={() => run("compile")}
         onUpload={() => run("upload")}
         onSimulate={toggleSimulate}
+        checkStatus={check?.status || null}
+        onOpenCheck={() => {
+          setShowCheck(true);
+          runCheck();
+        }}
         onScenario={setScenario}
       />
       <PanelGroup direction="vertical" className="sb-main">

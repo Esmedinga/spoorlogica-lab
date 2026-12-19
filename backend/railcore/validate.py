@@ -142,6 +142,37 @@ def validate(project: dict, ir: dict) -> tuple[list[dict], list[dict], dict]:
             if p["dwell_ms"] <= 0:
                 add("error", "dwell", f"{nm(bid)}: wachttijd ontbreekt.", bid)
 
+    for b in blocks:
+        if b["type"] != "signal":
+            continue
+        seen_t: dict[str, str] = {}
+        for i, e in enumerate((b.get("config") or {}).get("interlock") or []):
+            tid, st = e.get("turnout"), e.get("state")
+            if not tid or tid not in by_id or by_id[tid]["type"] != "turnout":
+                add("error", "interlock_target", f"{nm(b['id'])}: vergrendeling {i + 1} heeft geen (bestaand) wissel.", b["id"])
+                continue
+            if st not in TURNOUT_STATES:
+                add("error", "interlock_state", f"{nm(b['id'])}: vergrendeling op {nm(tid)} heeft geen geldige stand.", b["id"])
+                continue
+            if tid in seen_t and seen_t[tid] != st:
+                add("error", "interlock_conflict", f"{nm(b['id'])}: vergrendeling eist {nm(tid)} zowel '{seen_t[tid]}' als '{st}' — sein kan nooit groen worden.", b["id"],
+                    [f"ev_{ir['symbols'][b['id']]}_vergrendeling_c"])
+            seen_t[tid] = st
+
+    for ev in ir["events"]:
+        final: dict[str, str] = {}
+        for s in walk_steps(ev["steps"]):
+            if s["op"] in ("turnout", "signal"):
+                final[s["target"]] = s.get("state")
+        for tid, st in final.items():
+            d = dev.get(tid)
+            if not d or d["type"] != "signal" or st == "rood":
+                continue
+            for c in d["params"].get("interlock") or []:
+                if c["turnout"] in final and final[c["turnout"]] != c["state"]:
+                    add("warning", "interlock_blocks", f"{ev['id']}: {nm(tid)} wordt op '{st}' gezet maar {nm(c['turnout'])} gaat naar '{final[c['turnout']]}' — vergrendeling houdt het sein op rood.",
+                        ev["source"], [f"ev_{d['sym']}_vergrendeling_c"])
+
     shuttle_dets: dict[str, list[str]] = {}
     station_dets: dict[str, list[str]] = {}
     station_sigs: dict[str, str] = {}

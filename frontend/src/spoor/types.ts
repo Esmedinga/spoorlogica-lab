@@ -133,3 +133,17 @@ export interface Run {
   size: { flash: number | null; sram: number | null } | null;
   created_at: string;
 }
+
+export interface CheckItem {
+  id: string;
+  label: string;
+  status: "ok" | "warning" | "error" | "skip";
+  detail: string;
+  fix: string[];
+}
+
+export interface SystemCheck {
+  items: CheckItem[];
+  ports: Port[];
+  status: "ok" | "warning" | "error";
+}

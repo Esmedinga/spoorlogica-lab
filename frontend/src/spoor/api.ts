@@ -1,5 +1,5 @@
 import axios from "axios";
-import { BoardInfo, BuildResult, Port, Project, Run, Toolchain } from "./types";
+import { BoardInfo, BuildResult, Port, Project, Run, SystemCheck, Toolchain } from "./types";
 
 const http = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api` });
 
@@ -14,6 +14,7 @@ export const api = {
   deleteProject: (id: string) => http.delete(`/projects/${id}`).then((r) => r.data),
   build: (p: Project) =>
     http.post<BuildResult>("/build", { name: p.name, board: p.board, port: p.port, blocks: p.blocks }).then((r) => r.data),
+  systemCheck: () => http.get<SystemCheck>("/system/check", { timeout: 60000 }).then((r) => r.data),
   toolchain: () => http.get<Toolchain>("/toolchain").then((r) => r.data),
   ports: () => http.get<{ ports: Port[] }>("/ports").then((r) => r.data.ports),
   scenarios: () => http.get<{ id: string; label: string }[]>("/scenarios").then((r) => r.data),

@@ -14,7 +14,7 @@ interface Props {
   onPick: (node: FlowNode) => void;
 }
 
-const KIND_COLOR: Record<string, string> = { loop: "var(--c-text-dim)", interrupt: "var(--c-int)", poll: "var(--c-detector)", timer: "var(--c-signal)" };
+const KIND_COLOR: Record<string, string> = { loop: "var(--c-text-dim)", interrupt: "var(--c-int)", poll: "var(--c-detector)", timer: "var(--c-signal)", interlock: "var(--c-ok)" };
 
 function geom(n: FlowNode, laneX: number) {
   const x = laneX + 20 + n.depth * INDENT;
@@ -94,6 +94,11 @@ export default function Flowchart({ lanes, selectedCode, selectedBlock, onPick }
                   const rx = laneX + LANE_W - 12;
                   d = `M${ga.x + ga.w},${ga.y + ga.h / 2} H${rx} V${gb.y + gb.h / 2} H${gb.x + gb.w}`;
                   lx = rx - 4;
+                  ly = ga.y + ga.h / 2 - 5;
+                } else if (b.row - a.row > 1) {
+                  const lxr = laneX + 10;
+                  d = `M${ga.x},${ga.y + ga.h / 2} H${lxr} V${gb.y + gb.h / 2} H${gb.x}`;
+                  lx = lxr + 4;
                   ly = ga.y + ga.h / 2 - 5;
                 } else {
                   const x1 = ga.x + ga.w / 2;

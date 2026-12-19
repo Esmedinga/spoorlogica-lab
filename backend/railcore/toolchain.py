@@ -10,7 +10,10 @@ SKETCH_ROOT = Path(tempfile.gettempdir()) / "spoorbouwer_sketches"
 
 
 def cli_path() -> str | None:
-    return os.environ.get("ARDUINO_CLI_PATH") or shutil.which("arduino-cli")
+    env = os.environ.get("ARDUINO_CLI_PATH")
+    if env and os.path.isfile(env):
+        return env
+    return shutil.which("arduino-cli")
 
 
 async def run_cmd(args: list[str], timeout: int) -> tuple[int, str]:
@@ -23,7 +26,8 @@ async def run_cmd(args: list[str], timeout: int) -> tuple[int, str]:
     except asyncio.TimeoutError:
         proc.kill()
         return 124, f"Time-out na {timeout}s."
-    return proc.returncode, out.decode(errors="replace")
+    text = "\n".join(l for l in out.decode(errors="replace").splitlines() if not l.startswith("Unable to get user home dir"))
+    return proc.returncode, text
 
 
 async def toolchain_status() -> dict:
@@ -148,3 +152,88 @@ def simulate(kind: str, scenario: str, board: dict, port: str | None, mem: dict)
         return {"success": False, "log": log, "hints": hints_for("not in sync", UPLOAD_HINTS), "size": size}
     log += [f"{tag} Writing | ################################################## | 100%", f"{tag} avrdude done. Thank you.", f"{tag} Upload geslaagd (gesimuleerd)."]
     return {"success": True, "log": log, "hints": [], "size": size}
+
+
+DRIVER_HINTS = {
+    "1A86": ("CH340/CH341 (kloon)", "Installeer de CH340-driver van WCH (wch-ic.com → CH341SER.EXE) en sluit het board opnieuw aan."),
+    "0403": ("FTDI (kloon)", "Installeer de FTDI VCP-driver (ftdichip.com → Drivers → VCP)."),
+    "10C4": ("CP210x (kloon)", "Installeer de Silicon Labs CP210x-driver (silabs.com → CP210x VCP)."),
+    "2341": ("Arduino (origineel)", "Windows 11 heeft hiervoor een ingebouwde driver: Apparaatbeheer → apparaat → Stuurprogramma bijwerken → automatisch zoeken."),
+    "2A03": ("Arduino (origineel)", "Windows 11 heeft hiervoor een ingebouwde driver: Apparaatbeheer → apparaat → Stuurprogramma bijwerken → automatisch zoeken."),
+}
+
+
+async def driver_problems() -> list[dict] | None:
+    if os.name != "nt":
+        return None
+    import json
+    ps = ("Get-PnpDevice -PresentOnly | Where-Object { $_.Status -ne 'OK' -and $_.InstanceId -match 'VID_(2341|2A03|1A86|0403|10C4)' } "
+          "| Select-Object FriendlyName,Status,InstanceId | ConvertTo-Json -Compress")
+    code, out = await run_cmd(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], 20)
+    if code != 0 or not out.strip():
+        return []
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return []
+    items = data if isinstance(data, list) else [data]
+    result = []
+    for d in items:
+        m = re.search(r"VID_([0-9A-F]{4})", d.get("InstanceId", ""), re.IGNORECASE)
+        vid = m.group(1).upper() if m else ""
+        kind, hint = DRIVER_HINTS.get(vid, ("USB-serieel", "Controleer het apparaat in Apparaatbeheer."))
+        result.append({"name": d.get("FriendlyName") or "Onbekend apparaat", "status": d.get("Status"), "kind": kind, "hint": hint})
+    return result
+
+
+async def system_check(mongo_ok: bool) -> dict:
+    items = []
+    items.append({"id": "service", "label": "Lokale service", "status": "ok", "detail": "FastAPI-service draait op 127.0.0.1.", "fix": []})
+    items.append({"id": "mongo", "label": "MongoDB", "status": "ok" if mongo_ok else "error",
+                  "detail": "Database bereikbaar — projecten worden lokaal opgeslagen." if mongo_ok else "MongoDB is niet bereikbaar op mongodb://localhost:27017. Projecten kunnen niet worden geopend of opgeslagen.",
+                  "fix": [] if mongo_ok else ["Installeer MongoDB Community Server (mongodb.com/try/download/community) met 'Install as a Service'.",
+                                             "Of start de service: Windows-toets → 'Services' → 'MongoDB Server' → Starten.",
+                                             "Klik daarna op 'Opnieuw controleren'."]})
+    cli = cli_path()
+    bundled = bool(os.environ.get("SPOORBOUWER_BUNDLED_CLI"))
+    if not cli:
+        items.append({"id": "cli", "label": "Arduino CLI", "status": "error", "detail": "arduino-cli is niet gevonden. Compileren en uploaden kan niet (Testmodus werkt wel).",
+                      "fix": ["Gebruik de Spoorbouwer-installer: die levert Arduino CLI mee.",
+                              "Of installeer arduino-cli zelf en zet het in PATH, of stel ARDUINO_CLI_PATH in."]})
+    else:
+        code, ver = await run_cmd([cli, "version"], 15)
+        items.append({"id": "cli", "label": "Arduino CLI", "status": "ok" if code == 0 else "error",
+                      "detail": (f"{'Meegeleverd' if bundled else 'Gevonden'}: {ver.strip()}" if code == 0 else f"arduino-cli start niet: {ver.strip()[:200]}"),
+                      "fix": [] if code == 0 else ["Herinstalleer Spoorbouwer of controleer ARDUINO_CLI_PATH."]})
+        if code == 0:
+            _, cores = await run_cmd([cli, "core", "list"], 30)
+            avr = "arduino:avr" in cores
+            items.append({"id": "core", "label": "Uno/Mega-ondersteuning (arduino:avr)", "status": "ok" if avr else "error",
+                          "detail": "AVR-core geïnstalleerd." if avr else "De AVR-core voor Uno/Mega ontbreekt.",
+                          "fix": [] if avr else ["Eenmalig met internet: arduino-cli core install arduino:avr"]})
+            _, libs = await run_cmd([cli, "lib", "list"], 30)
+            servo = re.search(r"^Servo\s", libs, re.MULTILINE) is not None
+            items.append({"id": "servo", "label": "Servo-bibliotheek", "status": "ok" if servo else "warning",
+                          "detail": "Geïnstalleerd." if servo else "Niet geïnstalleerd — alleen nodig voor servowissels.",
+                          "fix": [] if servo else ["Eenmalig met internet: arduino-cli lib install Servo"]})
+    drivers = await driver_problems()
+    if drivers is None:
+        items.append({"id": "drivers", "label": "USB-drivers", "status": "skip", "detail": "Alleen op Windows te controleren.", "fix": []})
+    elif drivers:
+        items.append({"id": "drivers", "label": "USB-drivers", "status": "error",
+                      "detail": "; ".join(f"{d['name']} ({d['kind']}): {d['status']}" for d in drivers),
+                      "fix": sorted({d["hint"] for d in drivers})})
+    else:
+        items.append({"id": "drivers", "label": "USB-drivers", "status": "ok", "detail": "Geen Arduino-/USB-serieel apparaat met driverprobleem gevonden.", "fix": []})
+    ports = await list_ports()
+    if ports:
+        desc = ", ".join(f"{p['port']}{' · ' + BOARDS[p['detected_board']]['name'] if p.get('detected_board') else ''}{' · ' + p['clone'] if p.get('clone') else ''}" for p in ports)
+        items.append({"id": "ports", "label": "COM-poorten", "status": "ok", "detail": desc,
+                      "fix": ["Kloon-boards worden niet automatisch als Uno/Mega herkend — controleer zelf de board-keuze."] if any(p.get("clone") for p in ports) else []})
+    else:
+        items.append({"id": "ports", "label": "COM-poorten", "status": "warning", "detail": "Geen COM-poort gevonden.",
+                      "fix": ["Sluit het board aan met een USB-datakabel (geen laadkabel).", "Kijk in Apparaatbeheer → 'Poorten (COM & LPT)'.",
+                              "Staat het board onder 'Andere apparaten' met een geel uitroepteken: installeer de driver (zie USB-drivers)."]})
+    order = {"error": 0, "warning": 1}
+    worst = min((order.get(i["status"], 9) for i in items), default=9)
+    return {"items": items, "ports": ports, "status": "error" if worst == 0 else "warning" if worst == 1 else "ok"}

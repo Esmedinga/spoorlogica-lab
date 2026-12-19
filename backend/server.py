@@ -131,6 +131,11 @@ async def health():
     return {"service": True, "mongo": mongo}
 
 
+@api.get("/system/check")
+async def system_check():
+    return await tc.system_check((await health())["mongo"])
+
+
 @api.get("/boards")
 async def boards():
     return public_boards()

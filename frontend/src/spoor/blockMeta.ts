@@ -13,7 +13,7 @@ export const BLOCK_ORDER: BlockType[] = ["turnout", "signal", "detector", "stati
 
 const DEFAULTS: Record<BlockType, Record<string, any>> = {
   turnout: { mode: "coil", pin_recht: null, pin_afbuigend: null, pin_servo: null, pulse_ms: 250, angle_recht: 80, angle_afbuigend: 100, initial: "recht" },
-  signal: { aspects: 2, pin_rood: null, pin_groen: null, pin_geel: null, initial: "rood" },
+  signal: { aspects: 2, pin_rood: null, pin_groen: null, pin_geel: null, initial: "rood", interlock: [] },
   detector: { input: "poll", pin: null, active_low: true, debounce_ms: 50, on_occupied: [], on_free: [] },
   station: { detector: null, signal: null, dwell_ms: 8000, pin_relais: null },
   shuttle: { pin_pwm: null, pin_richting: null, detector_a: null, detector_b: null, speed: 150, dwell_ms: 5000 },

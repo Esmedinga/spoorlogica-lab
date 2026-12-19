@@ -59,6 +59,39 @@ function ActionList({ list, onChange, blocks, testid, title }: { list: Action[];
   );
 }
 
+function InterlockList({ list, onChange, blocks, testid }: { list: { turnout: string | null; state: string }[]; onChange: (l: any[]) => void; blocks: Block[]; testid: string }) {
+  const set = (i: number, patch: Record<string, any>) => onChange(list.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  return (
+    <div className="sb-actions" data-testid={testid}>
+      <div className="sb-actions-head">
+        <span>Vergrendeling · groen/geel alleen als</span>
+        <button type="button" className="sb-btn-ghost sm" data-testid={`${testid}-add`} onClick={() => onChange([...list, { turnout: null, state: "recht" }])}>
+          <Plus size={13} /> wissel
+        </button>
+      </div>
+      {list.length === 0 && <div className="sb-muted sm">Geen vergrendeling — sein volgt direct de opdrachten.</div>}
+      {list.map((a, i) => (
+        <div className="sb-action-row" key={i} data-testid={`${testid}-row-${i}`}>
+          <span className="sb-mono sb-muted">{i + 1}.</span>
+          <RefSelect value={a.turnout} blocks={blocks} type="turnout" testid={`${testid}-turnout-${i}`} onChange={(v) => set(i, { turnout: v })} />
+          <select className="sb-input" data-testid={`${testid}-state-${i}`} value={a.state} onChange={(e) => set(i, { state: e.target.value })}>
+            <option value="recht">recht</option>
+            <option value="afbuigend">afbuigend</option>
+          </select>
+          <button type="button" className="sb-icon-btn" data-testid={`${testid}-del-${i}`} onClick={() => onChange(list.filter((_, j) => j !== i))}>
+            <X size={13} />
+          </button>
+        </div>
+      ))}
+      {list.length > 0 && (
+        <div className="sb-field-hint" style={{ marginTop: 6 }}>
+          Wissel moet in stand liggen én klaar zijn (spoelpuls voorbij / servo 600 ms). Anders toont het sein rood en springt het vanzelf naar het gevraagde beeld zodra de stand klopt.
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function BlockForm({ block, blocks, pins, usage, onChange }: Props) {
   const c = block.config;
   const set = (patch: Record<string, any>) => onChange({ ...c, ...patch });
@@ -100,6 +133,7 @@ export default function BlockForm({ block, blocks, pins, usage, onChange }: Prop
 
   if (block.type === "signal")
     return (
+      <div className="sb-form-stack">
       <div className="sb-form-grid">
         <Field label="Type">
           <Segmented value={String(c.aspects)} testid={tid("aspects")} options={[{ v: "2", l: "2-lichts" }, { v: "3", l: "3-lichts" }]} onChange={(v) => set({ aspects: Number(v) })} />
@@ -115,6 +149,8 @@ export default function BlockForm({ block, blocks, pins, usage, onChange }: Prop
         <Field label="Pin rood">{pin("pin_rood")}</Field>
         <Field label="Pin groen">{pin("pin_groen")}</Field>
         {c.aspects === 3 && <Field label="Pin geel">{pin("pin_geel")}</Field>}
+      </div>
+      <InterlockList list={c.interlock || []} blocks={blocks} testid={tid("interlock")} onChange={(l) => set({ interlock: l })} />
       </div>
     );
 

@@ -48,6 +48,18 @@ def render_step(e: Emitter, s: dict, ir: dict, ind: int):
             e(f"{m}_toestand = {m}_{s['state']};", ind)
         elif op == "start_timer":
             e(f"{dev[s['machine']]['sym']}_timerStart = millis();", ind)
+        elif op == "signal_apply":
+            t = dev[s["target"]]["sym"]
+            e(f"{t}_toon({t}_gewenst);" if s["mode"] == "gewenst" else f"{t}_toon(BEELD_ROOD);  // vergrendeld", ind)
+        elif op == "interlock":
+            conds = " && ".join(f"{dev[c['turnout']]['sym']}_inStand(STAND_{c['state'].upper()})" for c in s["conds"])
+            e(f"if ({conds}) {{", ind)
+            for t in s.get("then") or []:
+                render_step(e, t, ir, ind + 1)
+            e("} else {", ind)
+            for t in s.get("else") or []:
+                render_step(e, t, ir, ind + 1)
+            e("}", ind)
         elif op == "cond":
             m = dev[s["machine"]]["sym"]
             cond = f"{m}_toestand == {m}_{s['check_state']}"
@@ -62,7 +74,8 @@ def render_step(e: Emitter, s: dict, ir: dict, ind: int):
 def generate(project: dict, ir: dict) -> dict:
     board = BOARDS[ir["board"]]
     e = Emitter()
-    devs = list(ir["devices"].values())
+    type_order = {"turnout": 0, "signal": 1, "detector": 2, "station": 3, "shuttle": 4}
+    devs = sorted(ir["devices"].values(), key=lambda d: type_order.get(d["type"], 9))
     uses_servo = any(d["type"] == "turnout" and d["params"]["mode"] == "servo" for d in devs)
     P = lambda p: _pin_c(board, p)  # noqa: E731
 
@@ -111,25 +124,47 @@ def generate(project: dict, ir: dict) -> dict:
                     e(f"{s}_pulsActief = false;", 2)
                     e("}", 1)
                     e("}")
+                    e(f"bool {s}_inStand(uint8_t stand) {{ return {s}_stand == stand && !{s}_pulsActief; }}")
                 else:
                     e(f"Servo {s}_servo;")
                     e(f"const uint8_t {s}_PIN_SERVO = {P(pins.get('servo'))};")
                     e(f"const uint8_t {s}_HOEK_RECHT = {p['angle_recht']};")
                     e(f"const uint8_t {s}_HOEK_AF = {p['angle_afbuigend']};")
+                    e(f"const unsigned long {s}_LOOPTIJD_MS = 600;  // aanname: servo staat na 600 ms in stand")
+                    e(f"unsigned long {s}_sinds = 0;")
                     e(f"void {s}_zet(uint8_t stand) {{")
+                    e(f"if (stand != {s}_stand) {s}_sinds = millis();", 1)
                     e(f"{s}_stand = stand;", 1)
                     e(f"{s}_servo.write(stand == STAND_RECHT ? {s}_HOEK_RECHT : {s}_HOEK_AF);", 1)
                     e("}")
+                    e(f"bool {s}_inStand(uint8_t stand) {{ return {s}_stand == stand && millis() - {s}_sinds >= {s}_LOOPTIJD_MS; }}")
             elif d["type"] == "signal":
                 e(f"// --- Sein {d['name']} ({p['aspects']}-lichts) ---")
                 for role in pins:
                     e(f"const uint8_t {s}_PIN_{role.upper()} = {P(pins.get(role))};")
-                e(f"uint8_t {s}_beeld = BEELD_{p['initial'].upper()};")
-                e(f"void {s}_zet(uint8_t beeld) {{")
-                e(f"{s}_beeld = beeld;", 1)
-                for role in pins:
-                    e(f"digitalWrite({s}_PIN_{role.upper()}, beeld == BEELD_{role.upper()} ? HIGH : LOW);", 1)
-                e("}")
+                if p["interlock"]:
+                    cond = ", ".join(f"{ir['devices'][c['turnout']]['sym']}={c['state']}" for c in p["interlock"])
+                    e(f"// vergrendeld: groen/geel alleen als {cond} (en klaar met omlopen)")
+                    e(f"uint8_t {s}_beeld = 255;  // nog niets getoond")
+                    e(f"uint8_t {s}_gewenst = BEELD_{p['initial'].upper()};")
+                    e(f"void {s}_vergrendeling();")
+                    e(f"void {s}_toon(uint8_t beeld) {{")
+                    e(f"if (beeld == {s}_beeld) return;", 1)
+                    e(f"{s}_beeld = beeld;", 1)
+                    for role in pins:
+                        e(f"digitalWrite({s}_PIN_{role.upper()}, beeld == BEELD_{role.upper()} ? HIGH : LOW);", 1)
+                    e("}")
+                    e(f"void {s}_zet(uint8_t beeld) {{")
+                    e(f"{s}_gewenst = beeld;", 1)
+                    e(f"{s}_vergrendeling();", 1)
+                    e("}")
+                else:
+                    e(f"uint8_t {s}_beeld = BEELD_{p['initial'].upper()};")
+                    e(f"void {s}_zet(uint8_t beeld) {{")
+                    e(f"{s}_beeld = beeld;", 1)
+                    for role in pins:
+                        e(f"digitalWrite({s}_PIN_{role.upper()}, beeld == BEELD_{role.upper()} ? HIGH : LOW);", 1)
+                    e("}")
             elif d["type"] == "detector":
                 e(f"// --- Bezetmelder {d['name']} ({'interrupt' if p['input'] == 'interrupt' else 'polling'}) ---")
                 e(f"const uint8_t {s}_PIN = {P(pins.get('ingang'))};")
@@ -173,7 +208,8 @@ def generate(project: dict, ir: dict) -> dict:
 
     for ev in ir["events"]:
         with e.region(ev["id"]):
-            label = {"bezet": "melder wordt bezet", "vrij": "melder wordt vrij", "timer": "wachttijd-controle"}[ev["edge"]]
+            label = {"bezet": "melder wordt bezet", "vrij": "melder wordt vrij", "timer": "wachttijd-controle",
+                     "interlock": "seinvergrendeling (elke cyclus)"}[ev["edge"]]
             e(f"// Event {ev['id']}: {label}")
             e(f"void {ev['fn']}() {{")
             if not ev["steps"]:
@@ -233,7 +269,7 @@ def generate(project: dict, ir: dict) -> dict:
                 elif d["type"] == "signal":
                     for role in pins:
                         e(f"pinMode({s}_PIN_{role.upper()}, OUTPUT);", 1)
-                    e(f"{s}_zet({s}_beeld);", 1)
+                    e(f"{s}_vergrendeling();" if p["interlock"] else f"{s}_zet({s}_beeld);", 1)
                 elif d["type"] == "detector":
                     e(f"pinMode({s}_PIN, {'INPUT_PULLUP' if p['active_low'] else 'INPUT'});", 1)
                     e(f"{s}_bezet = {s}_lees();  // begintoestand zonder event", 1)
