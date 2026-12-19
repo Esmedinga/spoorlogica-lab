@@ -22,6 +22,7 @@ Lokale offline desktop-app (Electron + React/TS + FastAPI + MongoDB) om via blok
 - Tested: iteration_1 (backend 27/28, frontend 100%); fixes daarna: getal-coercion, SIM-poort niet opslaan, unsaved-confirm, delete error toast
 
 ## Backlog
-- P1: Electron build op Windows-doelmachine testen (drivers/toolchain)
+- Done: Windows-installer pipeline (desktop/build-installer.bat: PyInstaller service.exe + Electron NSIS), /api/health met MongoDB-check, single-instance, service.log
+- P1: Installer op echte Windows-pc testen (drivers/toolchain)
 - P1: Echte compile-grootte terugkoppelen in geheugenbalk
 - P2: Seinen afhankelijk van wisselstand (voorwaarden in acties), vrije loop-volgorde over typen, unsaved-confirm bij nieuw project

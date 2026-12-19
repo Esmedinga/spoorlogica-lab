@@ -22,7 +22,7 @@ from railcore.validate import validate
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
-client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+client = AsyncIOMotorClient(os.environ["MONGO_URL"], serverSelectionTimeoutMS=5000)
 db = client[os.environ["DB_NAME"]]
 log = logging.getLogger("spoorbouwer")
 
@@ -119,6 +119,16 @@ async def get_project_or_404(pid: str) -> dict:
 @api.get("/")
 async def root():
     return {"app": "Spoorbouwer", "status": "ok"}
+
+
+@api.get("/health")
+async def health():
+    try:
+        await client.admin.command("ping")
+        mongo = True
+    except Exception:
+        mongo = False
+    return {"service": True, "mongo": mongo}
 
 
 @api.get("/boards")
