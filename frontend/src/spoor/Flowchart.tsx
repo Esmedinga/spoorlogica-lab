@@ -18,7 +18,7 @@ const KIND_COLOR: Record<string, string> = { loop: "var(--c-text-dim)", interrup
 
 function geom(n: FlowNode, laneX: number) {
   const x = laneX + 20 + n.depth * INDENT;
-  const w = LANE_W - 40 - n.depth * INDENT;
+  const w = LANE_W - 52 - n.depth * INDENT;
   const y = TOP + n.row * ROW_H;
   return { x, y, w, h: NODE_H };
 }
@@ -93,7 +93,7 @@ export default function Flowchart({ lanes, selectedCode, selectedBlock, onPick }
                 if (e.label === "nee") {
                   const rx = laneX + LANE_W - 12;
                   d = `M${ga.x + ga.w},${ga.y + ga.h / 2} H${rx} V${gb.y + gb.h / 2} H${gb.x + gb.w}`;
-                  lx = rx - 4;
+                  lx = rx - 3;
                   ly = ga.y + ga.h / 2 - 5;
                 } else if (b.row - a.row > 1) {
                   const lxr = laneX + 10;

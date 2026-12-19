@@ -123,7 +123,7 @@ def build_flowchart(ir: dict, issues: list[dict]) -> dict:
                 label, detail = _step_label(board, s, ir)
                 shape = "decision" if s["op"] in ("cond", "interlock") else "action"
                 nodes.append({"id": s["id"], "shape": shape, "label": label, "detail": detail, "row": row, "depth": depth,
-                              "code": s["id"], "block": s.get("target") or s.get("machine"), "warn": warn_by_node.get(s["id"], [])})
+                              "code": s["id"], "block": s.get("target") or s.get("machine") or s.get("signal"), "warn": warn_by_node.get(s["id"], [])})
                 for src, lbl in pending:
                     edges.append({"from": src, "to": s["id"], "label": lbl})
                 if s["op"] in ("cond", "interlock"):

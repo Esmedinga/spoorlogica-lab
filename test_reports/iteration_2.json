@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 2: tested the startup check (Startcontrole), /api/health and /api/system/check, the real arduino-cli compile, signal-turnout interlock (codegen, flowchart, validation, UI), app icon/favicon/title, plus regressions (project CRUD, drag-and-drop, code<->flowchart link, Testmodus). All 36 backend tests pass: the 30 existing ones (2 updated because the CLI is now installed) and 6 new ones. Every frontend flow requested passed. The only problem found is a layout issue: on 1366x768 and 1280x720 screens the dialog's buttons start below the visible area.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/build flowchart", "issue": "The interlock decision node ev_S1_vergrendeling_c has block=null, while the _ok and _rood nodes and the loop node carry the signal id. Clicking the decision node still highlights code lines 191-195, but it likely does not select the S1 block card."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SystemCheckDialog at 1366x768 / 1280x720", "issues": ["The modal max-height is about 88vh and the whole modal scrolls (overflow auto). The footer with 'Opnieuw controleren', 'Aan de slag' and the checkbox sits below the fold (close button top ~745px at 768px height) because the COM-poorten fix list is long. Fix: make .sb-modal-foot sticky, or scroll only .sb-check-list."]},
+      {"screen": "Toolbar at 1280px width", "issues": ["Opslaan, Compileren and Uploaden wrap onto a second toolbar row (cosmetic)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter2_syscheck_interlock.py", "/app/backend/tests/test_spoorbouwer_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Keep the SystemCheckDialog footer visible on small laptop screens: make it sticky or scroll only the list.",
+    "Optional: set block=<signal id> on the interlock decision flow node (ev_*_vergrendeling_c) so clicking it also selects the signal card."
+  ],
+  "critical_code_review_comments": [
+    "Interlock codegen is correct: turnouts are emitted before signals, so W1_inStand exists before S1_vergrendeling. There is a forward declaration. S1_beeld=255 forces the first write. Coil inStand checks !pulsActief and servo inStand uses a 600 ms settle time. Real compile passes for coil (2752 B) and for servo with 3 aspects.",
+    "In ir.py, invalid interlock rows are silently filtered out. That is fine because validate.py raises an error and compile is blocked.",
+    "system_check runs arduino-cli version, core list and lib list one after another on every call, and the dialog calls it on load and on 'Systeemcheck'. This is acceptable, but slow on Windows the first time; consider asyncio.gather.",
+    "Desktop: ARDUINO_DIRECTORIES_DATA/USER point inside resources/arduino. Installing per user (the default) is fine. If the user picks Program Files in the NSIS 'change directory' option, this folder may be read-only and future core/lib installs from the check dialog's fix steps would fail. Consider copying it to userData on first run.",
+    "icon.ico contains 7 sizes (16-256); the favicon has 4 sizes; logo192.png is 192x192. Title is 'Spoorbouwer'."
+  ],
+  "updated_files": ["/app/backend/tests/test_spoorbouwer_api.py (test_toolchain_missing -> test_toolchain_present, test_real_compile_no_cli -> test_real_compile_ok)", "/app/backend/tests/test_iter2_syscheck_interlock.py (new)"],
+  "success_rate": {"backend": "100% (36/36)", "frontend": "100% of requested flows (1 layout issue)"},
+  "test_credentials": "none required (no auth)",
+  "seed_data_creation": "None kept. TEST_ projects were created by pytest and the UI and deleted by id. The user projects 'Mijn baan' and 'Test' were not modified (updated_at unchanged, 2026-11-22).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "arduino-cli is now installed at /root/acli/arduino-cli (ARDUINO_CLI_PATH in backend/.env); the avr core and Servo library are present. The voorbeeld project compiles to 2698 B, or 2752 B with the W1=recht interlock. There are no serial ports, so system/check status is 'warning' and the dialog always shows on load: close it with system-check-close first. Run pytest with -n 0 and REACT_APP_BACKEND_URL exported. Flow nodes are SVG <g>: use text_content() and dispatch_event('click'). Native confirm dialogs (unsaved changes/delete) need page.on('dialog') to accept. Drivers check is skipped on Linux; the Windows PowerShell path is untested."
+}

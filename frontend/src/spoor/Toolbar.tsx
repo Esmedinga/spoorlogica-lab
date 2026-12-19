@@ -41,7 +41,7 @@ export default function Toolbar(p: Props) {
         <span>Spoorbouwer</span>
       </div>
       <button className="sb-btn sm" onClick={p.onOpenCheck} data-testid="open-system-check-btn" title="Startcontrole">
-        <Stethoscope size={13} /> Systeemcheck
+        <Stethoscope size={13} /> <span className="sb-btn-label">Systeemcheck</span>
         {p.checkStatus && <span className={`sb-dot ${p.checkStatus === "ok" ? "ok" : p.checkStatus === "warning" ? "warn" : "err"}`} />}
       </button>
       {pr ? (

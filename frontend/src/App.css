@@ -222,3 +222,11 @@ li.error .sb-check-status { color: var(--c-err); } li.warning .sb-check-status {
 .sb-modal-foot { display: flex; align-items: center; gap: 8px; padding: 14px 24px 18px; }
 .sb-check-opt { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .sb-check-opt input { accent-color: var(--c-accent); }
+.sb-modal { display: flex; flex-direction: column; overflow: hidden; }
+.sb-check-list { overflow-y: auto; min-height: 0; flex: 1; }
+.sb-modal-foot { border-top: 1px solid var(--c-line); flex-shrink: 0; }
+@media (max-width: 1440px) {
+  .sb-tb-label, .sb-btn-label { display: none; }
+  .sb-input.sb-title-input { width: 140px; }
+  .sb-toolbar { gap: 6px; }
+}

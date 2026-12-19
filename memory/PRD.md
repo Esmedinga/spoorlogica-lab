@@ -26,3 +26,11 @@ Lokale offline desktop-app (Electron + React/TS + FastAPI + MongoDB) om via blok
 - P1: Installer op echte Windows-pc testen (drivers/toolchain)
 - P1: Echte compile-grootte terugkoppelen in geheugenbalk
 - P2: Seinen afhankelijk van wisselstand (voorwaarden in acties), vrije loop-volgorde over typen, unsaved-confirm bij nieuw project
+
+## Iteration 3 (2026-12)
+- Arduino CLI + arduino:avr + Servo meegeleverd in installer (build-installer.bat stap 2; Electron zet ARDUINO_CLI_PATH/ARDUINO_DIRECTORIES_* naar resources\arduino)
+- Startcontrole-dialoog (/api/system/check): service, MongoDB, CLI, AVR-core, Servo, USB-drivers (Windows PnP), COM-poorten + fix-stappen; toolbar knop Systeemcheck
+- Eigen app-icoon (desktop/assets/icon.ico, favicon, logo192) + offline fonts via @fontsource
+- Sein-wissel vergrendeling (signal.config.interlock): S1_vergrendeling() elke loop, W_inStand() (spoel: puls klaar, servo: 600 ms), flowchart-lane, validatie
+- Preview pod heeft echte arduino-cli in /root/acli (backend/.env ARDUINO_*): echte compile geverifieerd (Uno voorbeeld 2698 B)
+- Tested iteration_2: backend 36/36, frontend 100%; modal/toolbar layout fixed after

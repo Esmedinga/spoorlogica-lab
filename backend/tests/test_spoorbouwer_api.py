@@ -49,9 +49,9 @@ class TestMeta:
         uno = next(x for x in b if x["id"] == "uno")
         assert len(uno["pins"]) == 20
 
-    def test_toolchain_missing(self, s):
+    def test_toolchain_present(self, s):
         t = s.get(f"{API}/toolchain").json()
-        assert t["cli"] is False and "Arduino CLI niet gevonden" in t["hint"]
+        assert t["cli"] is True and t["avr_core"] is True and t["hint"] is None
 
     def test_ports_empty(self, s):
         assert s.get(f"{API}/ports").json() == {"ports": []}
@@ -147,9 +147,9 @@ class TestValidation:
 
 # Compile / upload
 class TestRuns:
-    def test_real_compile_no_cli(self, s, example):
-        r = s.post(f"{API}/projects/{example['id']}/compile", json={"simulate": False}).json()
-        assert r["success"] is False and "Arduino CLI niet gevonden" in " ".join(r["log"] + r["hints"])
+    def test_real_compile_ok(self, s, example):
+        r = s.post(f"{API}/projects/{example['id']}/compile", json={"simulate": False}, timeout=200).json()
+        assert r["success"] is True and any("Sketch uses" in l for l in r["log"]), r["log"][-5:]
 
     def test_upload_no_port(self, s, example):
         r = s.post(f"{API}/projects/{example['id']}/upload", json={"simulate": True}).json()
